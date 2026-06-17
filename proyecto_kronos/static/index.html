@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KRONOS — Enfermedades Crónicas Subred Norte E.S.E.</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<header>
+  <div class="logo">KRONOS <span>/ Subred Norte E.S.E. — Bogotá D.C.</span></div>
+  <div class="header-right">
+    <nav class="nav-tabs">
+      <button class="nav-tab active" onclick="showView('consulta', this)">Consulta</button>
+      <button class="nav-tab"        onclick="showView('agregar', this)">Agregar</button>
+      <button class="nav-tab"        onclick="showView('resumen', this)">Resumen</button>
+    </nav>
+    <div style="display:flex;align-items:center;gap:6px">
+      <span id="status-dot"></span>
+      <span id="status-text">—</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside>
+
+    <div>
+      <div class="sec-title">Almacenamiento local</div>
+      <div class="sidebar-info" id="sidebar-info">Conectando…</div>
+    </div>
+
+    <div>
+      <div class="sec-title">API datos.gov.co</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <input type="number" id="inp-limit" value="500" min="10" max="2602" step="100"
+               placeholder="Límite de registros">
+        <button class="btn btn-primary" id="btn-api" onclick="consultarAPI()">
+          ⬇ Traer de la API
+        </button>
+        <div style="font-size:.72rem;color:var(--muted);line-height:1.5">
+          Se recomienda traer <b style="color:var(--accent)">500+</b> registros para ver variedad en los filtros.
+        </div>
+      </div>
+    </div>
+
+    <hr>
+
+    <!-- Plan de Beneficios — valores reales de la API -->
+    <div>
+      <div class="sec-title">Plan de Beneficios</div>
+      <select id="f-plan">
+        <option value="">Todos</option>
+        <option value="CAPITAL SALUD EPS SAS - PGP SUBSIDIADO">Capital Salud (Subsidiado)</option>
+        <option value="PACIENTES PARTICULARES">Pacientes Particulares</option>
+      </select>
+    </div>
+
+    <!-- Escala de Disnea — valor real confirmado -->
+    <div>
+      <div class="sec-title">Escala de Disnea</div>
+      <select id="f-disnea">
+        <option value="">Todas</option>
+        <option value="LEVE">Leve</option>
+        <option value="MODERADO">Moderado</option>
+        <option value="GRAVE">Grave</option>
+        <option value="MUY GRAVE">Muy Grave</option>
+      </select>
+    </div>
+
+    <!-- IMC — valores reales de la API -->
+    <div>
+      <div class="sec-title">Clasificación IMC</div>
+      <select id="f-imc">
+        <option value="">Todas</option>
+        <option value="BAJO PESO">Bajo Peso</option>
+        <option value="PESO INSUFICIENTE">Peso Insuficiente</option>
+        <option value="DESNUTRICION LEVE">Desnutrición Leve</option>
+        <option value="PESO NORMAL">Peso Normal</option>
+        <option value="SOBREPESO">Sobrepeso</option>
+        <option value="OBESIDAD I">Obesidad I</option>
+        <option value="OBESIDAD II">Obesidad II</option>
+        <option value="OBESIDAD III">Obesidad III</option>
+      </select>
+    </div>
+
+    <!-- Estado Clínico -->
+    <div>
+      <div class="sec-title">Estado Clínico (Anormal)</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label class="ck-row"><input type="checkbox" id="f-cardio"> Cardiovascular</label>
+        <label class="ck-row"><input type="checkbox" id="f-pulm">   Pulmonar</label>
+        <label class="ck-row"><input type="checkbox" id="f-neuro">  Neurológico</label>
+        <label class="ck-row"><input type="checkbox" id="f-mental"> Mental</label>
+        <label class="ck-row"><input type="checkbox" id="f-osteo">  Osteomuscular</label>
+      </div>
+      <div style="font-size:.71rem;color:var(--muted);margin-top:6px;line-height:1.5">
+        ⚠ Trae <b>500+</b> registros para ver pacientes con sistemas anormales.
+      </div>
+    </div>
+
+    <!-- Adultos mayores -->
+    <div>
+      <div class="sec-title">Edad</div>
+      <label class="ck-row">
+        <input type="checkbox" id="f-mayores"> Solo adultos mayores (≥60 años)
+      </label>
+    </div>
+
+    <!-- Riesgo -->
+    <div>
+      <div class="sec-title">Puntaje de Riesgo mínimo</div>
+      <div class="risk-btns" id="risk-btns">
+        <button class="rbtn active" data-v="0">Todos</button>
+        <button class="rbtn" data-v="1">≥ 1</button>
+        <button class="rbtn" data-v="2">≥ 2</button>
+        <button class="rbtn" data-v="3">≥ 3</button>
+        <button class="rbtn" data-v="4">= 4</button>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:7px">
+      <button class="btn btn-primary"   onclick="aplicarFiltros()">Aplicar filtros</button>
+      <button class="btn btn-secondary" onclick="limpiarFiltros()">Limpiar filtros</button>
+    </div>
+
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- VIEW: CONSULTA -->
+    <div class="view active" id="view-consulta">
+      <div class="stats-bar">
+        <div class="stat-card c-blue">
+          <div class="stat-val" id="st-total">—</div>
+          <div class="stat-lbl">Mostrando</div>
+        </div>
+        <div class="stat-card c-warn">
+          <div class="stat-val" id="st-riesgo">—</div>
+          <div class="stat-lbl">Riesgo Alto ≥3</div>
+        </div>
+        <div class="stat-card c-red">
+          <div class="stat-val" id="st-obesidad">—</div>
+          <div class="stat-lbl">Con Obesidad</div>
+        </div>
+        <div class="stat-card c-green">
+          <div class="stat-val" id="st-mayores">—</div>
+          <div class="stat-lbl">Adultos Mayores</div>
+        </div>
+      </div>
+
+      <div id="err-area" class="err-box" style="display:none"></div>
+
+      <div class="table-card">
+        <div class="table-toolbar">
+          <h2>Registros</h2>
+          <span class="badge" id="badge-count">—</span>
+          <input type="text" class="tbl-search" id="inp-search"
+                 placeholder="Buscar diagnóstico, sede…"
+                 oninput="buscarTexto()">
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th data-col="id">ID</th>
+                <th data-col="edad">Edad</th>
+                <th data-col="plan">Plan</th>
+                <th data-col="sede">Sede</th>
+                <th data-col="diag">Diagnóstico</th>
+                <th data-col="cardio">Cardio</th>
+                <th data-col="pulm">Pulm.</th>
+                <th data-col="neuro">Neuro</th>
+                <th data-col="mental">Mental</th>
+                <th data-col="osteo">Osteo</th>
+                <th data-col="imc">IMC</th>
+                <th data-col="imc_cl">Clasif. IMC</th>
+                <th data-col="disnea">Disnea</th>
+                <th data-col="bodex">BODEX</th>
+                <th data-col="riesgo">Riesgo</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tabla-body">
+              <tr class="loader-row">
+                <td colspan="16">Cargando datos del almacenamiento local…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination" style="display:none">
+          <button class="pg-btn" id="btn-prev" onclick="prevPage()">← Ant.</button>
+          <span class="pg-info" id="page-info"></span>
+          <button class="pg-btn" id="btn-next" onclick="nextPage()">Sig. →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: AGREGAR -->
+    <div class="view" id="view-agregar">
+      <div class="form-card">
+        <h3>Datos del Paciente</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Edad (años) *</label>
+            <input type="number" id="n-edad" placeholder="ej. 65" min="0" max="120">
+          </div>
+          <div class="form-group">
+            <label>Peso (kg)</label>
+            <input type="number" step="0.1" id="n-peso" placeholder="ej. 75.5">
+          </div>
+          <div class="form-group">
+            <label>Talla (cm)</label>
+            <input type="number" step="0.1" id="n-talla" placeholder="ej. 165.0">
+          </div>
+          <div class="form-group">
+            <label>Plan de Beneficios</label>
+            <select id="n-plan">
+              <option value="">Seleccionar</option>
+              <option value="CAPITAL SALUD EPS SAS - PGP SUBSIDIADO">Capital Salud (Subsidiado)</option>
+              <option value="PACIENTES PARTICULARES">Pacientes Particulares</option>
+            </select>
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label>Sede</label>
+            <input type="text" id="n-sede" placeholder="ej. USAQUÉN">
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label>Diagnóstico *</label>
+            <input type="text" id="n-diag" placeholder="ej. HIPERTENSION ESENCIAL (PRIMARIA)">
+          </div>
+          <div class="form-group">
+            <label>Código CIE-10</label>
+            <input type="text" id="n-cie10" placeholder="ej. I10">
+          </div>
+          <div class="form-group">
+            <label>Valor IMC</label>
+            <input type="number" step="0.01" id="n-imc" placeholder="ej. 30.63">
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label>Clasificación IMC</label>
+            <select id="n-imc-cl">
+              <option value="">Seleccionar</option>
+              <option value="BAJO PESO">Bajo Peso</option>
+              <option value="PESO INSUFICIENTE">Peso Insuficiente</option>
+              <option value="DESNUTRICION LEVE">Desnutrición Leve</option>
+              <option value="PESO NORMAL">Peso Normal</option>
+              <option value="SOBREPESO">Sobrepeso</option>
+              <option value="OBESIDAD I">Obesidad I</option>
+              <option value="OBESIDAD II">Obesidad II</option>
+              <option value="OBESIDAD III">Obesidad III</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <h3>Estado Clínico y Evaluación Pulmonar</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Cardiovascular</label>
+            <select id="n-cardio">
+              <option value="">—</option>
+              <option value="Normal">Normal</option>
+              <option value="Anormal">Anormal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Pulmonar</label>
+            <select id="n-pulm">
+              <option value="">—</option>
+              <option value="Normal">Normal</option>
+              <option value="Anormal">Anormal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Neurológico</label>
+            <select id="n-neuro">
+              <option value="">—</option>
+              <option value="Normal">Normal</option>
+              <option value="Anormal">Anormal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Mental</label>
+            <select id="n-mental">
+              <option value="">—</option>
+              <option value="Normal">Normal</option>
+              <option value="Anormal">Anormal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Osteomuscular</label>
+            <select id="n-osteo">
+              <option value="">—</option>
+              <option value="Normal">Normal</option>
+              <option value="Anormal">Anormal</option>
+              <option value="No Registra">No Registra</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Escala de Disnea</label>
+            <select id="n-disnea">
+              <option value="">—</option>
+              <option value="LEVE">Leve</option>
+              <option value="MODERADO">Moderado</option>
+              <option value="GRAVE">Grave</option>
+              <option value="MUY GRAVE">Muy Grave</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Estadio BODEX</label>
+            <select id="n-bodex">
+              <option value="">No aplica</option>
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary"   onclick="agregarRegistro()">Guardar registro</button>
+          <button class="btn btn-secondary" onclick="limpiarFormNuevo()">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW: RESUMEN -->
+    <div class="view" id="view-resumen">
+      <div class="resumen-grid" id="resumen-content">
+        <div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px;font-family:var(--mono)">
+          Cargando resumen estadístico…
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL EDITAR -->
+<div class="modal-bg" id="modal-edit">
+  <div class="modal">
+    <h2>Editar Registro <span id="modal-edit-id" style="color:var(--accent)"></span></h2>
+    <div class="form-group" style="margin-bottom:10px">
+      <label>Campo a editar</label>
+      <select id="modal-campo">
+        <option value="edad">edad</option>
+        <option value="peso">peso</option>
+        <option value="talla">talla</option>
+        <option value="plan_beneficios">plan_beneficios</option>
+        <option value="sede">sede</option>
+        <option value="nombre_diag">nombre_diag</option>
+        <option value="codigo_cie10">codigo_cie10</option>
+        <option value="cardiovascular">cardiovascular</option>
+        <option value="pulmonar">pulmonar</option>
+        <option value="neurologico">neurologico</option>
+        <option value="mental">mental</option>
+        <option value="osteomuscular">osteomuscular</option>
+        <option value="imc">imc</option>
+        <option value="resultado_imc">resultado_imc</option>
+        <option value="escala_disnea">escala_disnea</option>
+        <option value="bodex">bodex</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Nuevo valor</label>
+      <input type="text" id="modal-valor" placeholder="Ingresa el nuevo valor">
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-edit')">Cancelar</button>
+      <button class="modal-ok"     onclick="guardarEdicion()">Guardar cambio</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ELIMINAR -->
+<div class="modal-bg" id="modal-del">
+  <div class="modal">
+    <h2>Eliminar registro</h2>
+    <p style="color:var(--muted);font-size:.85rem;line-height:1.6">
+      ¿Confirmas que deseas eliminar el registro
+      <b id="modal-del-id" style="color:var(--warn)"></b>?
+      Esta acción no se puede deshacer.
+    </p>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal('modal-del')">Cancelar</button>
+      <button class="modal-del"    onclick="confirmarEliminar()">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
